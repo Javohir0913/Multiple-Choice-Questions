@@ -19,9 +19,14 @@ export default function Register() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(true);
 
   useEffect(() => {
     apiClient.get("/faculties").then((res) => setFaculties(res.data));
+    apiClient
+      .get("/settings/public")
+      .then((res) => setRegistrationOpen(res.data.registration_open))
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -56,6 +61,23 @@ export default function Register() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (!registrationOpen) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 py-8">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        <div className="w-full max-w-md bg-white/80 dark:bg-navy-800/70 backdrop-blur-xl rounded-[22px] shadow-apple-lg dark:shadow-none dark:ring-1 dark:ring-white/[0.08] p-8 text-center">
+          <h1 className="text-xl font-semibold mb-2">Ro'yxatdan o'tish yopilgan</h1>
+          <p className="text-sm text-gray-500 mb-6">Hozircha yangi foydalanuvchilarni ro'yxatdan o'tkazish to'xtatilgan.</p>
+          <Link to="/login" className="text-primary-600 dark:text-primary-400 font-medium">
+            Kirish sahifasiga o'tish
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (

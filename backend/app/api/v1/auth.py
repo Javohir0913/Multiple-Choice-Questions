@@ -8,6 +8,7 @@ from app.models.faculty import Faculty
 from app.models.group import Group
 from app.models.user import User
 from app.schemas.auth import AdminLogin, Token, UserLogin, UserOut, UserRegister
+from app.services.app_settings import is_registration_open
 from app.services.rate_limit import check_register_rate_limit
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -15,6 +16,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: UserRegister, db: Session = Depends(get_db)):
+    if not is_registration_open(db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Ro'yxatdan o'tish yopilgan")
+
     check_register_rate_limit(payload.phone)
 
     existing = db.query(User).filter(User.phone == payload.phone).first()

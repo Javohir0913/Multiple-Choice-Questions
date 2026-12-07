@@ -15,6 +15,7 @@ from app.schemas.test import (
     SubmitAnswerResponse,
 )
 from app.services import test_service
+from app.services.schedule import ensure_within_window
 from app.services.test_service import TestStateError
 
 router = APIRouter(prefix="/api/test", tags=["test"])
@@ -47,6 +48,7 @@ def start_test(
     )
     if sub is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sub-bo'lim topilmadi")
+    ensure_within_window(sub)
 
     existing = test_service.get_active_in_progress_session(db, current_user.id, sub.id)
     if existing is not None:
@@ -68,6 +70,7 @@ def resume_test(session_id: int, db: Session = Depends(get_db), current_user: Us
     session = test_service.advance_expired_questions(db, session)
     if session.status != TestSessionStatus.in_progress:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Test tugagan, natijani ko'ring")
+    ensure_within_window(session.subcategory)
     return test_service.build_current_question(db, session, resumed=True)
 
 

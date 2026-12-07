@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
@@ -9,6 +7,7 @@ from app.models.category import Category
 from app.models.faculty import Faculty
 from app.models.subcategory import SubCategory
 from app.models.user import User
+from app.services.schedule import has_ended
 from app.schemas.category import (
     CategoryCreate,
     CategoryOut,
@@ -147,15 +146,6 @@ def restore_category(category_id: int, db: Session = Depends(get_db), _: User = 
 # ---------------- SubCategories ----------------
 
 
-def _is_subcategory_open(sub: SubCategory) -> bool:
-    now = datetime.now(timezone.utc)
-    if sub.available_from and now < sub.available_from:
-        return False
-    if sub.available_until and now > sub.available_until:
-        return False
-    return True
-
-
 @router.get("/api/categories/{category_id}/subcategories", response_model=list[SubCategoryOut])
 def list_subcategories(category_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     subs = (
@@ -169,7 +159,9 @@ def list_subcategories(category_id: int, db: Session = Depends(get_db), _: User 
         .order_by(SubCategory.name)
         .all()
     )
-    return [s for s in subs if _is_subcategory_open(s)]
+    # Upcoming tests are listed too (with their schedule) so users can see when
+    # they open; only tests whose window has ended are hidden.
+    return [s for s in subs if not has_ended(s)]
 
 
 @router.get("/api/admin/categories/{category_id}/subcategories", response_model=list[SubCategoryOut])

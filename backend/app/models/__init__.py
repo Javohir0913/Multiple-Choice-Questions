@@ -8,6 +8,7 @@ from app.models.answer import Answer
 from app.models.test_session import TestSession, TestSessionStatus
 from app.models.test_session_question import TestSessionQuestion
 from app.models.test_answer import TestAnswer
+from app.models.app_setting import AppSetting
 
 __all__ = [
     "Faculty",
@@ -23,4 +24,5 @@ __all__ = [
     "TestSessionStatus",
     "TestSessionQuestion",
     "TestAnswer",
+    "AppSetting",
 ]

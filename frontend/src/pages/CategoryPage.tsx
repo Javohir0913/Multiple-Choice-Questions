@@ -4,6 +4,34 @@ import { apiClient, apiErrorMessage } from "../api/client";
 import { SubCategory } from "../api/types";
 import { Navbar } from "../components/Navbar";
 
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d > 0 ? `${d} kun ` : ""}${pad(h)}:${pad(m)}:${pad(sec)}`;
+}
+
+type Phase = "upcoming" | "open" | "ended";
+
+function phaseOf(s: SubCategory, now: number): Phase {
+  if (s.available_from && now < new Date(s.available_from).getTime()) return "upcoming";
+  if (s.available_until && now > new Date(s.available_until).getTime()) return "ended";
+  return "open";
+}
+
 export default function CategoryPage() {
   const { categoryId } = useParams();
   const navigate = useNavigate();
@@ -11,6 +39,14 @@ export default function CategoryPage() {
   const [loading, setLoading] = useState(true);
   const [startingId, setStartingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Tick every second so the countdown updates and the start button unlocks
+  // by itself the moment the scheduled start time arrives.
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     apiClient
@@ -49,6 +85,7 @@ export default function CategoryPage() {
           {subs.map((s) => {
             const minutes = Math.floor(s.time_per_question_seconds / 60);
             const seconds = s.time_per_question_seconds % 60;
+            const phase = phaseOf(s, now);
             return (
               <div
                 key={s.id}
@@ -62,13 +99,31 @@ export default function CategoryPage() {
                     {seconds} soniya
                   </li>
                   <li>Orqaga qaytish: {s.allow_back_navigation ? "mumkin" : "mumkin emas"}</li>
+                  {s.available_from && <li>Boshlanish vaqti: {formatDateTime(s.available_from)}</li>}
+                  {s.available_until && <li>Tugash vaqti: {formatDateTime(s.available_until)}</li>}
                 </ul>
+                {phase === "upcoming" && s.available_from && (
+                  <p className="mt-3 text-sm font-medium text-amber-600 dark:text-amber-400">
+                    Boshlanishiga: {formatCountdown(new Date(s.available_from).getTime() - now)}
+                  </p>
+                )}
+                {phase === "open" && s.available_until && (
+                  <p className="mt-3 text-sm font-medium text-green-600 dark:text-green-400">
+                    Tugashiga: {formatCountdown(new Date(s.available_until).getTime() - now)}
+                  </p>
+                )}
                 <button
                   onClick={() => handleStart(s)}
-                  disabled={startingId === s.id}
+                  disabled={startingId === s.id || phase !== "open"}
                   className="mt-4 w-full rounded-full bg-primary-600 hover:bg-primary-700 text-white transition-colors py-2 font-medium disabled:opacity-60"
                 >
-                  {startingId === s.id ? "Boshlanmoqda..." : "Boshlash"}
+                  {phase === "upcoming"
+                    ? "Hali boshlanmagan"
+                    : phase === "ended"
+                    ? "Test vaqti tugagan"
+                    : startingId === s.id
+                    ? "Boshlanmoqda..."
+                    : "Boshlash"}
                 </button>
               </div>
             );
